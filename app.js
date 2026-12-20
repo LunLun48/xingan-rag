@@ -20,11 +20,21 @@
 
   /* ── 設定 ── */
   const store = { get(k, s = localStorage) { try { return JSON.parse(s.getItem(k)); } catch (e) { return null; } }, set(k, v, s = localStorage) { try { v == null ? s.removeItem(k) : s.setItem(k, JSON.stringify(v)); } catch (e) { /* 無痕模式 */ } } };
-  const cfg = Object.assign({ provider: 'anthropic', base: '', main: '', fast: '', n: 12, deep: true, remember: false, vertical: true }, store.get('xa.cfg') || {});
+  const cfg = Object.assign({ provider: 'gemini', base: '', main: '', fast: '', n: 12, deep: true, remember: true, vertical: true }, store.get('xa.cfg') || {});
   cfg.key = store.get('xa.key') || store.get('xa.key', sessionStorage) || '';
+  if (cfg.v !== 2) { cfg.v = 2; cfg.remember = true; if (!cfg.key) Object.assign(cfg, { provider: 'gemini', main: '', fast: '', base: '' }); }   // 舊版設定改為預設 Gemini 並記住金鑰
   if (!cfg.main) { cfg.main = PROVIDERS[cfg.provider].main; cfg.fast = PROVIDERS[cfg.provider].fast; }
   function saveCfg() { const { key, ...rest } = cfg; store.set('xa.cfg', rest); store.set('xa.key', cfg.remember && key ? key : null); store.set('xa.key', !cfg.remember && key ? key : null, sessionStorage); }
-  const ready = () => cfg.main && (cfg.key || cfg.provider === 'openai');
+  const ready = () => cfg.key || (cfg.provider === 'openai' && cfg.main);
+  /** 沒選模型，或原本的模型已停用，就自動挑該供應商目前最新的 */
+  async function pickModel() {
+    const { pick } = await window.XA.models(cfg); if (!pick.main) throw new Error('請到「設定」選擇作答模型');
+    cfg.main = pick.main; cfg.fast = pick.fast || pick.main; saveCfg();
+  }
+  async function withModel(run) {
+    if (!cfg.main) await pickModel();
+    try { return await run(); } catch (e) { if (e.status !== 404 || cfg.provider === 'openai') throw e; await pickModel(); return run(); }
+  }
   for (const [k, p] of Object.entries(PROVIDERS)) $('sP').append(el('option', { value: k }, p.name));
   function showProvider(reset) {
     const p = PROVIDERS[$('sP').value]; $('sBaseRow').hidden = !p.editableBase; if (reset) { $('sBase').value = p.base; $('sMain').value = p.main; $('sFast').value = p.fast; $('sK').value = ''; $('mlist').replaceChildren(); }
@@ -46,7 +56,7 @@
   };
   $('setForm').addEventListener('submit', e => {
     if (!e.submitter || e.submitter.value !== 'ok') return;
-    Object.assign(cfg, { provider: $('sP').value, base: $('sBase').value.trim(), key: $('sK').value.trim(), remember: $('sR').checked, main: $('sMain').value.trim(), n: Math.min(30, Math.max(3, +$('sN').value || 12)), deep: $('sD').checked });
+    Object.assign(cfg, { provider: $('sP').value, base: $('sBase').value.trim(), key: $('sK').value.trim(), remember: $('sR').checked, main: $('sMain').value.trim(), v: 2, n: Math.min(30, Math.max(3, +$('sN').value || 12)), deep: $('sD').checked });
     cfg.fast = $('sFast').value.trim() || cfg.main; saveCfg(); toast('設定已儲存'); if (thread.querySelector('.welcome')) welcome();
   });
 
@@ -155,7 +165,7 @@
     const hist = history(), f = filterNow(); turns.push(t);
     try {
       st.textContent = '擬定檢索詞…';
-      const plan = parse(await window.XA.complete(cfg, cfg.fast, PROMPT.PLAN(LUMU.map(g => g.m).join('、')), [...hist, { role: 'user', content: '問題：' + q }], { signal: ctl.signal, max: 6000 }));
+      const plan = parse(await withModel(() => window.XA.complete(cfg, cfg.fast, PROMPT.PLAN(LUMU.map(g => g.m).join('、')), [...hist, { role: 'user', content: '問題：' + q }], { signal: ctl.signal, max: 6000 })));
       const queries = strs(plan.queries).slice(0, 6), mus = new Set(strs(plan.lumu)); t.queries = queries;
       if (!f.y1 && !f.y2 && Array.isArray(plan.years)) { f.y1 = +plan.years[0] || 0; f.y2 = +plan.years[1] || 0; }
       setWords(queries.length ? queries : [q]);
@@ -177,7 +187,7 @@
       st.textContent = `細讀 ${pick.length} 件，作答中…`;
       const ctxText = pick.map(i => caseXml(CASES[i], ix.excerpt(i, words))).join('\n\n');
       let raf = 0; const paint = () => { raf = 0; const end = thread.scrollHeight - thread.scrollTop - thread.clientHeight < 80; out.innerHTML = render(t.a); if (end) thread.scrollTop = thread.scrollHeight; };
-      const r = await window.XA.stream(cfg, cfg.main, PROMPT.ANSWER, [...hist, { role: 'user', content: `所附案件（共 ${pick.length} 件）：\n\n${ctxText}\n\n問題：${q}` }], s => { t.a += s; if (!raf) raf = requestAnimationFrame(paint); }, { signal: ctl.signal });
+      const r = await withModel(() => window.XA.stream(cfg, cfg.main, PROMPT.ANSWER, [...hist, { role: 'user', content: `所附案件（共 ${pick.length} 件）：\n\n${ctxText}\n\n問題：${q}` }], s => { t.a += s; if (!raf) raf = requestAnimationFrame(paint); }, { signal: ctl.signal }));
       if (raf) cancelAnimationFrame(raf); paint(); if (!t.a.trim()) throw new Error('模型沒有傳回內容，請再試一次或換一個模型。');
       finish(t, out, st, foot, r.truncated ? '回答因長度上限中斷。' : '');
     } catch (e) {

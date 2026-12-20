@@ -3,17 +3,6 @@
   'use strict';
   const newest = (ids, re) => ids.filter(x => re.test(x)).sort((a, b) => b.localeCompare(a, 'en', { numeric: true }))[0];
   const PROVIDERS = {
-    anthropic: {
-      name: 'Claude（Anthropic）', keyUrl: 'https://platform.claude.com/settings/keys', base: 'https://api.anthropic.com',
-      main: 'claude-sonnet-5-5', fast: 'claude-haiku-5-5',
-      headers: k => ({ 'x-api-key': k, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' }),
-      listUrl: b => b + '/v1/models?limit=100', listIds: j => j.data.map(m => m.id),
-      pick: ids => ({ main: newest(ids, /^claude-sonnet-\d/), fast: newest(ids, /^claude-haiku-\d/) }),
-      request: (b, m, sys, msgs, max, stream) => [b + '/v1/messages', { model: m, system: sys, messages: msgs, max_tokens: max, stream }],
-      full: j => (j.content || []).filter(c => c.type === 'text').map(c => c.text).join(''),
-      delta: j => j.type === 'content_block_delta' && j.delta.type === 'text_delta' ? j.delta.text : '',
-      stop: j => j.type === 'message_delta' && j.delta.stop_reason === 'max_tokens'
-    },
     gemini: {
       name: 'Gemini（Google）', keyUrl: 'https://aistudio.google.com/apikey', base: 'https://generativelanguage.googleapis.com',
       main: '', fast: '',
@@ -26,6 +15,17 @@
       full: j => (((j.candidates || [])[0] || {}).content || { parts: [] }).parts.filter(p => !p.thought).map(p => p.text || '').join(''),
       delta: j => PROVIDERS.gemini.full(j),
       stop: j => ((j.candidates || [])[0] || {}).finishReason === 'MAX_TOKENS'
+    },
+    anthropic: {
+      name: 'Claude（Anthropic）', keyUrl: 'https://platform.claude.com/settings/keys', base: 'https://api.anthropic.com',
+      main: 'claude-sonnet-5-5', fast: 'claude-haiku-5-5',
+      headers: k => ({ 'x-api-key': k, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' }),
+      listUrl: b => b + '/v1/models?limit=100', listIds: j => j.data.map(m => m.id),
+      pick: ids => ({ main: newest(ids, /^claude-sonnet-\d/), fast: newest(ids, /^claude-haiku-\d/) }),
+      request: (b, m, sys, msgs, max, stream) => [b + '/v1/messages', { model: m, system: sys, messages: msgs, max_tokens: max, stream }],
+      full: j => (j.content || []).filter(c => c.type === 'text').map(c => c.text).join(''),
+      delta: j => j.type === 'content_block_delta' && j.delta.type === 'text_delta' ? j.delta.text : '',
+      stop: j => j.type === 'message_delta' && j.delta.stop_reason === 'max_tokens'
     },
     openai: {
       name: 'OpenAI 相容介面（OpenRouter、Ollama 等）', keyUrl: '', base: 'https://openrouter.ai/api/v1', editableBase: true,
@@ -42,7 +42,7 @@
   async function explain(res) {
     let msg = ''; try { const j = await res.json(); msg = (j.error && (j.error.message || j.error)) || JSON.stringify(j); } catch (e) { /* 無內文 */ }
     const hint = { 400: '請求內容不被接受', 401: '金鑰無效，請到「設定」重新貼上', 403: '這把金鑰沒有使用此模型的權限', 404: '找不到這個模型，請到「設定」重新載入模型清單', 429: '已達用量或頻率上限，稍候再試', 529: '供應商忙線中，稍候再試' }[res.status];
-    return new Error(`${hint || '模型供應商回報錯誤'}（${res.status}）${msg ? '：' + String(msg).slice(0, 240) : ''}`);
+    const err = new Error(`${hint || '模型供應商回報錯誤'}（${res.status}）${msg ? '：' + String(msg).slice(0, 240) : ''}`); err.status = res.status; return err;
   }
   async function go(url, opt) {
     try { return await fetch(url, opt); }

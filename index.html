@@ -56,10 +56,10 @@
     <label id="sBaseRow">介面網址<input id="sBase" type="url" spellcheck="false"></label>
     <label>API 金鑰<input id="sK" type="password" autocomplete="off" spellcheck="false"></label>
     <p class="hint" id="sKeyUrl"></p>
-    <label class="check"><input id="sR" type="checkbox"> 記住金鑰（公用電腦請勿勾選；不勾選則關閉分頁後清除）</label>
+    <label class="check"><input id="sR" type="checkbox"> 記住金鑰（公用電腦請取消勾選）</label>
     <div class="row"><button type="button" id="sLoad" class="second">檢查金鑰並載入模型</button><span id="sMsg" role="status"></span></div>
-    <label>作答模型<input id="sMain" list="mlist" spellcheck="false"></label>
-    <label>檢索模型（擬詞、選案，宜用便宜的）<input id="sFast" list="mlist" spellcheck="false"></label>
+    <label>作答模型<input id="sMain" list="mlist" spellcheck="false" placeholder="留空則自動選最新的"></label>
+    <label>檢索模型（擬詞、選案，宜用便宜的）<input id="sFast" list="mlist" spellcheck="false" placeholder="留空則自動選"></label>
     <datalist id="mlist"></datalist>
     <label>每題細讀案件數<input id="sN" type="number" min="3" max="30"></label>
     <label class="check"><input id="sD" type="checkbox"> 先由模型從候選中選案，再作答（較準，多一次呼叫）</label>
@@ -70,7 +70,7 @@
 <script src="data/cases.js?v=2"></script>
 <script src="search.js?v=2"></script>
 <script src="prompts.js?v=2"></script>
-<script src="llm.js?v=2"></script>
-<script src="app.js?v=4"></script>
+<script src="llm.js?v=3"></script>
+<script src="app.js?v=5"></script>
 </body>
 </html>
