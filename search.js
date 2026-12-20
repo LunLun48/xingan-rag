@@ -31,14 +31,18 @@
       for (const [q, v] of tf) { let p = this.post.get(q); if (!p) this.post.set(q, p = []); p.push(i, v); }
     }
     finish() { this.avg /= this.cases.length; }
-    /** 分批建索引，避免畫面凍結 */
+    /** 分段建索引（每段約 14 毫秒），避免畫面凍結；用 MessageChannel 讓出，分頁在背景時也不會被拖慢 */
     async build(onProgress) {
-      const n = this.cases.length, step = 250;
-      for (let i = 0; i < n; i += step) {
-        for (let k = i; k < Math.min(n, i + step); k++) this.add(k);
-        if (onProgress) onProgress(Math.min(1, (i + step) / n));
-        await new Promise(r => setTimeout(r, 0));
+      const n = this.cases.length, ch = typeof MessageChannel === 'function' ? new MessageChannel() : null;
+      let wake; if (ch) ch.port1.onmessage = () => wake();
+      const pause = () => new Promise(r => { if (ch) { wake = r; ch.port2.postMessage(0); } else setTimeout(r, 0); });
+      for (let i = 0; i < n;) {
+        const t0 = Date.now();
+        while (i < n && Date.now() - t0 < 14) this.add(i++);
+        if (onProgress) onProgress(i / n);
+        await pause();
       }
+      if (ch) { ch.port1.close(); ch.port2.close(); }
       this.finish(); return this;
     }
     idf(q) { const p = this.post.get(q), df = p ? p.length / 2 : 0, n = this.cases.length; return Math.log(1 + (n - df + 0.5) / (df + 0.5)); }

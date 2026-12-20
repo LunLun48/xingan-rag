@@ -22,7 +22,7 @@
 <main>
   <section class="talk" aria-label="問答">
     <div id="thread" class="thread" tabindex="-1"></div>
-    <form id="ask" class="ask">
+    <form id="ask" class="ask" onsubmit="return false">
       <div id="filters" class="filters" hidden>
         <label>律目<select id="fM"><option value="">不限</option></select></label>
         <label>類別<select id="fK"><option value="">不限</option></select></label>
@@ -67,10 +67,26 @@
   </form>
 </dialog>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
-<script src="data/cases.js?v=4"></script>
-<script src="search.js?v=4"></script>
+<script>
+/* 語料檔約 4.5 MB（壓縮後約 1.6 MB）。載入期間顯示秒數；失敗時給重新載入的按鈕，不會一直停在「載入語料」 */
+(function () {
+  var t0 = Date.now(), s = document.getElementById('stat');
+  var timer = setInterval(function () {
+    if (window.XINGAN) return clearInterval(timer);
+    var n = Math.round((Date.now() - t0) / 1000);
+    if (n >= 3) s.textContent = '載入語料… ' + n + ' 秒' + (n >= 15 ? '，網路較慢，請稍候' : '');
+  }, 1000);
+  window.xaFail = function () {
+    clearInterval(timer); s.textContent = '語料載入失敗　';
+    var b = document.createElement('button'); b.type = 'button'; b.className = 'plain'; b.textContent = '重新載入';
+    b.onclick = function () { location.reload(); }; s.append(b);
+  };
+})();
+</script>
+<script src="data/cases.js?v=4" onerror="xaFail()"></script>
+<script src="search.js?v=5"></script>
 <script src="prompts.js?v=2"></script>
 <script src="llm.js?v=3"></script>
-<script src="app.js?v=8"></script>
+<script src="app.js?v=9"></script>
 </body>
 </html>

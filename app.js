@@ -1,6 +1,7 @@
 /* 介面與問答流程：擬詞 → 檢索 → 選案 → 作答 → 核對引文 */
 (function () {
   'use strict';
+  if (!window.XINGAN || !window.XA) { if (window.xaFail) window.xaFail(); return; }   // 語料檔沒載完整（斷線、被截斷）
   const $ = id => document.getElementById(id), { Index, norm, positions, PROVIDERS, PROMPT } = window.XA;
   const DATA = window.XINGAN, CASES = DATA.cases, META = DATA.meta;
   // 本機完整版另附 data/extra.js，補上電子文本缺漏的全文；公開網站沒有這個檔
@@ -17,7 +18,9 @@
   const pages = c => (c.p[0] === c.p[1] ? c.p[0] : c.p[0] + '–' + c.p[1]) + (c.pu ? '（約）' : '');
   const source = c => (c.d ? `與 ${c.d} 同案` : c.x ? (c.x === 2 ? '有目無文' : '缺全文') : (c.e || '出處未載') + (c.yi ? `（約 ${c.y}）` : ''));
   const cite = c => `《刑案匯覽》卷${cnJuan(c.j)}〈${c.m}〉「${c.t}」` + (c.x ? '' : `，${c.e || '出處未載'}`) + (c.f ? `，《刑案匯覽全編》頁 ${c.f}` : '') + (c.x || c.q ? '' : `（底本頁 ${pages(c)}）`);
-  let ix, toastT;
+  let ix, toastT, pending;
+  /** 索引還在編製時按了提問或檢索：先記下，編好後自動執行 */
+  const later = fn => { pending = fn; toast('索引編製中，完成後會自動執行'); };
   const toast = m => { $('toast').textContent = m; $('toast').classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => $('toast').classList.remove('on'), 2600); };
   async function copy(t, m) { try { await navigator.clipboard.writeText(t); } catch (e) { const a = el('textarea'); a.value = t; document.body.append(a); a.select(); document.execCommand('copy'); a.remove(); } toast(m); }
 
@@ -210,11 +213,12 @@
 
   /* ── 事件 ── */
   $('ask').addEventListener('submit', e => {
-    e.preventDefault(); if (busy) return busy.abort(); const q = $('q').value.trim(); if (!q || !ix) return;
+    e.preventDefault(); if (busy) return busy.abort(); const q = $('q').value.trim(); if (!q) return;
+    if (!ix) return later(() => $('ask').requestSubmit());
     if (!ready()) { const h = find(q); toast(h.length ? '尚未設定金鑰，先列出檢得案件' : '尚未設定金鑰'); return; }
     $('q').value = ''; ask(q);
   });
-  $('btnFind').onclick = () => { const q = $('q').value.trim(); if (q && ix) find(q); else if (ix) $('q').focus(); };
+  $('btnFind').onclick = () => { const q = $('q').value.trim(); if (q && !ix) return later(() => $('btnFind').click()); if (q) find(q); else $('q').focus(); };
   $('q').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); if (!busy) $('ask').requestSubmit(); } });
   const flt = () => { const f = filterNow(), n = Object.values(f).filter(Boolean).length; $('btnFilter').textContent = n ? `限定範圍（${n}）` : '限定範圍'; };
   $('btnFilter').onclick = () => { const h = $('filters').hidden = !$('filters').hidden; $('btnFilter').setAttribute('aria-expanded', String(!h)); };
@@ -228,5 +232,5 @@
   LUMU.forEach(g => $('fM').append(el('option', { value: g.m }, `${g.m}（${g.idx.length}）`)));
   [...new Set(CASES.map(c => c.k).filter(Boolean))].forEach(k => $('fK').append(el('option', { value: k }, k)));
   welcome(); showLumu();
-  new Index(CASES).build(p => { $('stat').textContent = `編製索引 ${Math.round(p * 100)}%`; }).then(x => { ix = x; $('stat').textContent = `${META.juan} 卷　${META.cases.toLocaleString()} 案`; document.body.dataset.ready = '1'; });
+  new Index(CASES).build(p => { $('stat').textContent = `編製索引 ${Math.round(p * 100)}%`; }).then(x => { ix = x; $('stat').textContent = `${META.juan} 卷　${META.cases.toLocaleString()} 案`; document.body.dataset.ready = '1'; if (pending) { const f = pending; pending = null; f(); } });
 })();
