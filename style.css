@@ -33,9 +33,12 @@ main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1
 .talk { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
 .thread { flex: 1; overflow-y: auto; padding: 28px 32px 40px; }
 .thread > * { max-width: 41em; margin-inline: auto; }
-.welcome .lead { font: 400 20px/1.9 var(--serif); margin: 6vh 0 22px; }
-.welcome ul { list-style: none; padding: 0; margin: 0 0 24px; border-top: 1px solid var(--rule); }
-.welcome li { border-bottom: 1px solid var(--rule); } .welcome li button { width: 100%; padding: 12px 4px; } .welcome li button:hover { background: var(--wash); }
+.welcome .lead { font: 400 18px/1.95 var(--serif); margin: 8px 0 26px; }
+.welcome h2 { font: 700 17px/1.6 var(--serif); margin: 0 0 8px; }
+.welcome dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 18px; margin: 0 0 12px; } .welcome dt { font-weight: 600; color: var(--indigo); } .welcome dd { margin: 0; }
+.welcome .hint { margin: 0 0 26px; }
+.welcome ul { list-style: none; padding: 0; margin: 0; border-top: 1px solid var(--rule); }
+.welcome li { border-bottom: 1px solid var(--rule); } .welcome li button { width: 100%; padding: 9px 4px; } .welcome li button:hover { background: var(--wash); }
 .turn + .turn { margin-top: 44px; }
 .ask-h { font: 700 19px/1.7 var(--serif); margin: 0 0 6px; padding-left: 14px; border-left: 4px solid var(--indigo); }
 .status { font-size: 14px; color: var(--mute); margin: 0 0 12px; } .status.err { color: var(--zhu); }
@@ -93,6 +96,6 @@ dialog h2 { font: 700 20px/1.5 var(--serif); margin: 0; } dialog .hint { margin:
   .shelf { position: fixed; inset: 0; z-index: 5; display: none; border: 0; } .shelf.open { display: flex; }
   .top { flex-wrap: wrap; padding: 10px 16px 6px; gap: 0 14px; } .top nav { width: 100%; justify-content: flex-start; } .top .plain { padding-left: 0; }
   .thread { padding: 18px 16px 28px; } .ask { padding-inline: 16px; } .shelfbar, .hits button { padding-inline: 16px; } .sheet { padding: 14px 16px; } .lumu { padding-inline: 16px; }
-  textarea, input, select { font-size: 16px !important; } .welcome .lead { margin-top: 12px; font-size: 18px; }
+  textarea, input, select { font-size: 16px !important; } .welcome .lead { margin-top: 0; font-size: 17px; }
 }
 @media (prefers-reduced-motion: reduce) { .toast { transition: none; } }

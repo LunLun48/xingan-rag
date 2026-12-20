@@ -47,7 +47,7 @@
   $('setForm').addEventListener('submit', e => {
     if (!e.submitter || e.submitter.value !== 'ok') return;
     Object.assign(cfg, { provider: $('sP').value, base: $('sBase').value.trim(), key: $('sK').value.trim(), remember: $('sR').checked, main: $('sMain').value.trim(), n: Math.min(30, Math.max(3, +$('sN').value || 12)), deep: $('sD').checked });
-    cfg.fast = $('sFast').value.trim() || cfg.main; saveCfg(); toast('設定已儲存');
+    cfg.fast = $('sFast').value.trim() || cfg.main; saveCfg(); toast('設定已儲存'); if (thread.querySelector('.welcome')) welcome();
   });
 
   /* ── 右欄：律目、清單、原案 ── */
@@ -124,10 +124,17 @@
   const thread = $('thread');
   const EX = ['本夫當場捉姦只殺死妻子、姦夫逃脫，刑部怎麼議？', '精神病患殺人如何處置？嘉慶、道光年間有無變化？', '旗人犯什麼罪會被銷除旗檔？妻子兒女是否受牽連？', '刑部以哪些理由駁回督撫的原擬？以威逼人致死為例。'];
   function welcome() {
+    const link = (text, fn) => el('button', { type: 'button', class: 'link', onclick: fn }, text);
     thread.replaceChildren(el('div', { class: 'welcome' },
-      el('p', { class: 'lead' }, `以《刑案匯覽》${META.juan} 卷、${META.cases.toLocaleString()} 案為據，問一題，答案附原案出處，點編號即可對讀原文。`),
-      el('ul', {}, EX.map(x => el('li', {}, el('button', { type: 'button', onclick: () => { $('q').value = x; $('q').focus(); } }, x)))),
-      ready() ? null : el('p', { class: 'hint' }, '尚未設定 API 金鑰，目前可用「只檢索」。要生成回答，請先', el('button', { type: 'button', class: 'link', onclick: () => openSettings() }, '設定金鑰'), '。')));
+      el('p', { class: 'lead' }, '《刑案匯覽》六十卷，清人祝慶祺編次、鮑書芸參定，道光十四年（1834）成書。全書輯錄乾隆至道光年間經刑部處理的案件，依《大清律例》門類編排，可見清代法律在個案中如何適用。'),
+      el('h2', {}, '如何使用'),
+      el('dl', {},
+        el('dt', {}, '提問'), el('dd', {}, '用現代中文問，回答會附案件編號，點編號即可對讀原文。', ready() ? null : ['需先', link('設定 API 金鑰', () => openSettings()), '。']),
+        el('dt', {}, '只檢索'), el('dd', {}, '輸入清代用語，如「因瘋殺人 鎖錮」，直接列出案件，不需金鑰。'),
+        el('dt', {}, '瀏覽'), el('dd', {}, link('依律目瀏覽', () => { showLumu(); openShelf(); }), `全書，共 ${META.cases.toLocaleString()} 則。`)),
+      el('p', { class: 'hint' }, '回答由 AI 生成，引用前請核對原案與底本。標紅的引文表示在原案中查無此句。'),
+      el('h2', {}, '試著問'),
+      el('ul', {}, EX.map(x => el('li', {}, el('button', { type: 'button', onclick: () => { $('q').value = x; $('q').focus(); } }, x))))));
   }
   const filterNow = () => ({ m: $('fM').value, k: $('fK').value, y1: +$('fY1').value || 0, y2: +$('fY2').value || 0 });
   const parse = t => { const a = t.indexOf('{'), b = t.lastIndexOf('}'); try { return a >= 0 ? JSON.parse(t.slice(a, b + 1)) : {}; } catch (e) { return {}; } };
