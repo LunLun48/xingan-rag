@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<title>刑案匯覽問答</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%231d3f72'/%3E%3Cpath d='M6 4h20v10l-10 7-10-7z' fill='%23eef3f8'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <h1>刑案匯覽問答</h1>
+  <p id="stat" class="stat">載入語料…</p>
+  <nav>
+    <button type="button" id="btnNew" class="plain">新對話</button>
+    <button type="button" id="btnExport" class="plain">匯出對話</button>
+    <button type="button" id="btnSet" class="plain">設定</button>
+  </nav>
+</header>
+<main>
+  <section class="talk" aria-label="問答">
+    <div id="thread" class="thread" tabindex="-1"></div>
+    <form id="ask" class="ask">
+      <div id="filters" class="filters" hidden>
+        <label>律目<select id="fM"><option value="">不限</option></select></label>
+        <label>類別<select id="fK"><option value="">不限</option></select></label>
+        <label>西元<input id="fY1" type="number" inputmode="numeric" min="1730" max="1850" placeholder="1736"></label>
+        <label>至<input id="fY2" type="number" inputmode="numeric" min="1730" max="1850" placeholder="1834"></label>
+        <button type="button" id="fClear" class="plain">清除</button>
+      </div>
+      <textarea id="q" rows="2" placeholder="用現代中文提問即可，例如：子女過失殺死父母，刑部如何處置？" aria-label="問題"></textarea>
+      <div class="askbar">
+        <button type="button" id="btnFilter" class="plain" aria-expanded="false" aria-controls="filters">限定範圍</button>
+        <span class="grow"></span>
+        <button type="button" id="btnFind" class="second">只檢索</button>
+        <button type="submit" id="btnAsk" class="main">提問</button>
+      </div>
+    </form>
+  </section>
+  <aside class="shelf" id="shelf" aria-label="案件">
+    <div class="shelfbar">
+      <button type="button" id="back" class="plain" hidden>回清單</button>
+      <h2 id="shelfTitle">依律目瀏覽</h2>
+      <button type="button" id="closeShelf" class="plain only-narrow">關閉</button>
+    </div>
+    <div id="shelfBody" class="shelfbody"></div>
+  </aside>
+</main>
+<dialog id="dlg">
+  <form method="dialog" id="setForm">
+    <h2>設定</h2>
+    <p class="hint">金鑰只存在這個瀏覽器，直接送往你選的供應商，不會寫進網站或 GitHub。</p>
+    <label>供應商<select id="sP"></select></label>
+    <label id="sBaseRow">介面網址<input id="sBase" type="url" spellcheck="false"></label>
+    <label>API 金鑰<input id="sK" type="password" autocomplete="off" spellcheck="false"></label>
+    <p class="hint" id="sKeyUrl"></p>
+    <label class="check"><input id="sR" type="checkbox"> 記住金鑰（公用電腦請勿勾選；不勾選則關閉分頁後清除）</label>
+    <div class="row"><button type="button" id="sLoad" class="second">檢查金鑰並載入模型</button><span id="sMsg" role="status"></span></div>
+    <label>作答模型<input id="sMain" list="mlist" spellcheck="false"></label>
+    <label>檢索模型（擬詞、選案，宜用便宜的）<input id="sFast" list="mlist" spellcheck="false"></label>
+    <datalist id="mlist"></datalist>
+    <label>每題細讀案件數<input id="sN" type="number" min="3" max="30"></label>
+    <label class="check"><input id="sD" type="checkbox"> 先由模型從候選中選案，再作答（較準，多一次呼叫）</label>
+    <div class="row end"><button value="cancel" class="second">取消</button><button id="sSave" value="ok" class="main">儲存</button></div>
+  </form>
+</dialog>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<script src="data/cases.js"></script>
+<script src="search.js"></script>
+<script src="prompts.js"></script>
+<script src="llm.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
