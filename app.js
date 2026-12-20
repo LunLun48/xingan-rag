@@ -12,8 +12,8 @@
   const cnJuan = n => n < 11 ? (n === 10 ? '十' : CN[n]) : (n >= 20 ? CN[n / 10 | 0] : '') + '十' + (n % 10 ? CN[n % 10] : '');
   const cnDigits = n => String(n).replace(/\d/g, d => CN[d]);
   const pages = c => (c.p[0] === c.p[1] ? c.p[0] : c.p[0] + '–' + c.p[1]) + (c.pu ? '（約）' : '');
-  const source = c => (c.e || '出處未載') + (c.yi ? `（約 ${c.y}）` : '');
-  const cite = c => `《刑案匯覽》卷${cnJuan(c.j)}〈${c.m}〉「${c.t}」，${c.e || '出處未載'}，底本頁 ${pages(c)}`;
+  const source = c => (c.x ? '缺全文' : (c.e || '出處未載') + (c.yi ? `（約 ${c.y}）` : ''));
+  const cite = c => `《刑案匯覽》卷${cnJuan(c.j)}〈${c.m}〉「${c.t}」` + (c.x ? '' : `，${c.e || '出處未載'}`) + (c.f ? `，《刑案匯覽全編》頁 ${c.f}` : '') + (c.x ? '' : `（底本頁 ${pages(c)}）`);
   let ix, toastT;
   const toast = m => { $('toast').textContent = m; $('toast').classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => $('toast').classList.remove('on'), 2600); };
   async function copy(t, m) { try { await navigator.clipboard.writeText(t); } catch (e) { const a = el('textarea'); a.value = t; document.body.append(a); a.select(); document.execCommand('copy'); a.remove(); } toast(m); }
@@ -72,7 +72,7 @@
   }
   function showList(title, idx, back) {
     list = { title, idx, back };
-    const items = idx.map(i => { const c = CASES[i]; return el('li', {}, el('button', { type: 'button', onclick: () => showCase(i) }, el('b', {}, c.t || '（無題）'), el('span', { class: 'src' }, `${c.id}　${c.m}　${source(c)}`), el('span', { class: 'snip' }, ix ? ix.snippet(i, words) : c.s.slice(0, 64)))); });
+    const items = idx.map(i => { const c = CASES[i]; return el('li', {}, el('button', { type: 'button', onclick: () => showCase(i) }, el('b', {}, c.t || '（無題）'), el('span', { class: 'src' }, `${c.id}　${c.m}　${source(c)}`), c.x ? null : el('span', { class: 'snip' }, ix ? ix.snippet(i, words) : c.s.slice(0, 64)))); });
     shelf(`${title}（${idx.length}）`, back ? Object.assign(() => back(), { label: '回律目' }) : Object.assign(showLumu, { label: '依律目瀏覽' }), items.length ? el('ol', { class: 'hits' }, items) : el('p', { class: 'none' }, '沒有符合的案件。換個清代用語，或放寬「限定範圍」。'));
   }
   /** 原文加標：hl＝檢索詞，qt＝回答中引用的句子 */
@@ -86,14 +86,14 @@
   }
   function showCase(i) {
     const c = CASES[i], leaf = el('div', { class: 'leaf' + (cfg.vertical ? ' v' : ''), tabindex: '0', 'aria-label': '原案全文' });
-    leaf.append(el('article', {}, el('h3', {}, c.t || '（無題）'), ...c.s.split('\n').filter(Boolean).map(p => el('p', {}, marked(p))), el('p', { class: 'end' }, source(c)), c.n ? el('p', { class: 'note' }, '編者附註：' + c.n) : null));
+    leaf.append(el('article', {}, el('h3', {}, c.t || '（無題）'), ...(c.x ? [el('p', { class: 'note' }, `電子文本缺此案全文${c.f ? `，見《刑案匯覽全編》第 ${c.f} 頁` : ''}。`)] : [...c.s.split('\n').filter(Boolean).map(p => el('p', {}, marked(p))), el('p', { class: 'end' }, source(c))]), c.n ? el('p', { class: 'note' }, '編者附註：' + c.n) : null));
     const turn = el('button', { type: 'button', class: 'plain' }, cfg.vertical ? '改橫排' : '改直排'); turn.onclick = () => { cfg.vertical = !cfg.vertical; saveCfg(); showCase(i); };
     const L = list, go = d => { const n = i + d; if (CASES[n]) showCase(n); };
     shelf(c.id, Object.assign(() => (L ? showList(L.title, L.idx, L.back) : showLumu()), { label: L ? '回清單' : '依律目瀏覽' }),
       el('div', { class: 'sheet' },
-        el('div', { class: 'frame' }, el('div', { class: 'spine', 'aria-hidden': 'true' }, el('span', { class: 'bk' }, '刑案匯覽'), el('i'), el('span', {}, '卷' + cnJuan(c.j)), el('span', { class: 'mu' }, c.m), el('span', { class: 'pg' }, cnDigits(c.p[0]))), leaf),
+        el('div', { class: 'frame' }, el('div', { class: 'spine', 'aria-hidden': 'true' }, el('span', { class: 'bk' }, '刑案匯覽'), el('i'), el('span', {}, '卷' + cnJuan(c.j)), el('span', { class: 'mu' }, c.m), el('span', { class: 'pg' }, cnDigits(c.f || c.p[0] || ''))), leaf),
         el('p', { class: 'cite' }, cite(c)),
-        el('div', { class: 'row' }, el('button', { type: 'button', class: 'second', onclick: () => copy(cite(c), '已複製出處') }, '複製出處'), el('button', { type: 'button', class: 'second', onclick: () => copy(c.s + '\n' + cite(c), '已複製全文與出處') }, '複製全文'), turn, el('span', { class: 'grow' }), el('span', { class: 'nb step' }, el('button', { type: 'button', class: 'plain', disabled: i === 0, onclick: () => go(-1) }, '前一案'), el('button', { type: 'button', class: 'plain', disabled: i === CASES.length - 1, onclick: () => go(1) }, '後一案')))));
+        el('div', { class: 'row' }, el('button', { type: 'button', class: 'second', onclick: () => copy(cite(c), '已複製出處') }, '複製出處'), c.x ? null : el('button', { type: 'button', class: 'second', onclick: () => copy(c.s + '\n' + cite(c), '已複製全文與出處') }, '複製全文'), turn, el('span', { class: 'grow' }), el('span', { class: 'nb step' }, el('button', { type: 'button', class: 'plain', disabled: i === 0, onclick: () => go(-1) }, '前一案'), el('button', { type: 'button', class: 'plain', disabled: i === CASES.length - 1, onclick: () => go(1) }, '後一案')))));
     openShelf();
     const m = leaf.querySelector('mark.qt'); if (m) m.scrollIntoView({ block: 'nearest', inline: 'center' });   // 長案直接翻到被引用的句子
   }
@@ -162,7 +162,7 @@
     if (thread.querySelector('.welcome')) thread.replaceChildren();
     const t = { q, a: '', ctx: [], queries: [] }, out = el('div', { class: 'answer' }), st = el('p', { class: 'status', role: 'status' }), foot = el('div', { class: 'foot' });
     const node = el('section', { class: 'turn' }, el('h3', { class: 'ask-h' }, q), st, out, foot); thread.append(node); node.scrollIntoView({ block: 'start' });
-    const hist = history(), f = filterNow(); turns.push(t);
+    const hist = history(), f = { ...filterNow(), full: true }; turns.push(t);
     try {
       st.textContent = '擬定檢索詞…';
       const plan = parse(await withModel(() => window.XA.complete(cfg, cfg.fast, PROMPT.PLAN(LUMU.map(g => g.m).join('、')), [...hist, { role: 'user', content: '問題：' + q }], { signal: ctl.signal, max: 6000 })));
@@ -171,7 +171,7 @@
       setWords(queries.length ? queries : [q]);
       const run = qs => qs.map(x => ({ hits: ix.search(x, { limit: 50, filter: f }) }));
       const pool = (lists) => { const r = ix.fuse([...lists, { hits: ix.search(q, { limit: 30, filter: f }), w: queries.length ? 0.4 : 1 }], 60); r.forEach(h => { if (mus.has(CASES[h.i].m)) h.score *= 1.25; }); return r.sort((a, b) => b.score - a.score).map(h => h.i); };
-      let cand = pool(run(queries)); const fixed = strs(plan.ids).map(id => ix.byId.get(id)).filter(i => i != null);
+      let cand = pool(run(queries)); const fixed = strs(plan.ids).map(id => ix.byId.get(id)).filter(i => i != null && !CASES[i].x);
       let pick = cand.slice(0, cfg.n);
       if (cfg.deep && cand.length > cfg.n) {
         const pre = cand.slice(0, 40); st.textContent = `從 ${pre.length} 件候選中選案…`;
