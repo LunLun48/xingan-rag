@@ -8,7 +8,9 @@
 切分依據
   1. tools/titles.tsv 是依法律出版社《刑案匯覽全編》總目與分卷目錄整理的案題表（卷、題次、律目、案題、全編頁碼）。
      程式依序在 docx 裡找出每個案題的位置，以此斷案；案件編號就是「卷-題次」，重跑不會變動。
-  2. docx 找不到的案題仍列入，標為缺全文（x=1），只有案題與《全編》頁碼。
+  2. docx 找不到的案題仍列入，標為缺全文（x=1），只有案題與《全編》頁碼；
+     《全編》正文也沒有另立的題，標為有目無文（x=2）。一案並列數題者，全文只歸一題，
+     其餘各題記 d＝該案編號（備註欄「同卷-題次」），該案則以 a 記並列的案題。備註欄「作…」是電子文本的異題，「移次題」表示電子文本此題之下實為次題正文。
   3. 案尾的「嘉慶十九年說帖」「邸抄」等析為出處；其後的「照所見集錄」「見成案」等析為編者附註。
   4. docx 每頁末尾殘留的數字是底本頁碼，但數字順序顛倒（0901 = 1090），還原後存為底本頁碼。
 正文一字不改；只移除頁碼數字與縮排空白。
@@ -50,14 +52,14 @@ YEAR = rf'(?:雍正|乾隆|嘉慶|嘉應|道光)[{NUM}]+年'
 MD = rf'(?:閏?[{NUM}正]+月)?(?:初?[{NUM}]+日)?'
 PRE = r'(?:奏准|奏淮|題准|題案准|議覆|議奏|司議|禮部題准|禮部|本部|奉部|奏結|議覆江南道簽商|現審案)?'
 TAIL = r'(?:\??(?:已|續|巳)(?:纂例|通行)|纂例)?(?:（[^（）\n]{0,14}頁）)?'
-KIND = r'(?:說帖|說貼|邸抄|通行本內(?:題准)?案|通行|現審案|現審|題准案|諮准案|奏准案|審案|成案|案)'
+KIND = r'(?:說帖|說貼|邸抄|邱抄|通行本內(?:題准)?案|通行|現審案|現審|題准案|諮准案|奏准案|審案|成案|案)'
 CONT = r'(?![。，：；、？\n]*(?:在案|內|各省|各直|遵|章程|所|之|以前|以後|本內|呈堂|至|，|：|；|、|。))'
-END_DATED = re.compile(rf'(?<=[。?？！\n\w])(?<![照查有與明據引系])({YEAR}年?{MD}\s*(?:(?:{SI})司)?{PRE}\??{KIND}{TAIL}){CONT}')
+END_DATED = re.compile(rf'(?<=[。?？！!\n\w])(?<![照查有與明據引系])({YEAR}年?{MD}\s*(?:(?:{SI})司)?{PRE}\??{KIND}{TAIL}){CONT}')
 END_LOOSE = re.compile(rf'(?<=[。?？\n])({YEAR}年?{MD}\s*(?:(?:{SI})司)?{PRE}\??{KIND}{TAIL})')
-END_BARE = re.compile(rf'(?<=[。\n])((?:(?:{SI})司)?(?:現審案說帖|說帖|邸抄|現審案|通行){TAIL}){CONT}')
+END_BARE = re.compile(rf'(?<=[。\n])((?:(?:{SI})司)?(?:現審案說帖|說帖|邸抄|邱抄|現審案|通行){TAIL}){CONT}')
 
 # 案題已定位，段尾即案尾：少數寫法特別的出處在此補認
-TAG_END = re.compile(rf'(?<=。)((?:照[^。，]{{1,10}}錄|(?:題准)?通行(?:本內(?:題准)?案)?|(?:(?:{SI})司)(?:現審)?案|[^。，]{{1,5}}案|說帖|(?:已|續)纂例|{YEAR}[^。，：]{{0,12}})(?:{TAIL}))$')
+TAG_END = re.compile(rf'(?<=。)((?:照[^。，]{{1,10}}錄|(?:題准)?通行(?:本內(?:題准)?案)?|(?:(?:{SI})司)(?:現審)?案|[^。，]{{1,5}}案|說帖|(?:已|續)纂例|{YEAR}[^。，：]{{0,12}}|(?:乾隆|嘉慶|道光)[{NUM}]+(?:[等兩]年)?說帖)(?:{TAIL}))$')
 
 # ───────── 來文衙門 ─────────
 SI_IN = SI.replace('江西|西|', '江西|')          # 案首不採「西司」這種缺字寫法，免得切壞「江西司」
@@ -93,7 +95,7 @@ def load_titles(path):
     T = {}
     for l in open(path, encoding='utf-8').read().split('\n')[1:]:
         if l.strip():
-            j, k, m, t, p = l.split('\t'); T.setdefault(int(j), []).append((int(k), m, t, int(p)))
+            j, k, m, t, p, z = (l.split('\t') + [''])[:6]; T.setdefault(int(j), []).append((int(k), m, t, int(p), z))
     return T
 
 def locate(txt, titles):
@@ -109,7 +111,8 @@ def locate(txt, titles):
         while p < len(txt) and p not in idx: p += 1
         return idx.get(p)
     bk = sorted({nk(b) for b in bound} - {None})
-    for q, (k, mu, t, pg) in enumerate(titles):
+    for q, (k, mu, t, pg, z) in enumerate(titles):
+        if z[:1] == '同': continue                        # 與他題同案，電子文本不另立
         n = norm(t); hit = False; s = nt.find(n)
         while s >= 0:
             prev = txt[pos[s] - 1] if pos[s] else '\n'
@@ -132,6 +135,21 @@ def locate(txt, titles):
     if cand:
         i = max(range(len(cand)), key=lambda h: best[h][0])
         while i >= 0: s, e, q, _ = cand[i]; out[q] = (pos[s], pos[e - 1] + 1); i = best[i][1]
+    # 第二輪：仍未找到的案題，在前後兩題之間逐字比對（兩本案題用字略異，且前案出處寫法特別者）
+    for q, (k, mu, t, pg, z) in enumerate(titles):
+        if q in out or z[:1] in '同有' and z: continue
+        n = norm(z[1:] if z[:1] == '作' else t); mun = norm(mu); a = max((out[h][1] for h in out if h < q), default=0); b = min((out[h][0] for h in out if h > q), default=len(txt)); top = (0, 0, 0)
+        ks = [h for h, x in enumerate(pos) if a <= x < b]
+        for h in ks:
+            if pos[h] and txt[pos[h] - 1] not in '。\n帖案行抄例錄題結當也' and not nt[:h].endswith(mun): continue
+            for ln in (len(n), len(n) - 1, len(n) + 1):
+                w = nt[h:h + ln]
+                if h + ln > ks[-1] + 1 or len(set(w) & set(n)) < 0.6 * len(set(n)): continue
+                r = difflib.SequenceMatcher(None, n, w, autojunk=False).ratio()
+                if r > top[0]: top = (r, h, ln)
+        if top[0] >= 0.78: out[q] = (pos[top[1]], pos[top[1] + top[2] - 1] + 1)
+    for q, x in enumerate(titles):                        # 電子文本題文錯接：甲題之下實為次題正文
+        if x[4] == '移次題' and q in out and q + 1 not in out: out[q + 1] = out.pop(q)
     return out
 
 ERA = {'雍正': 1722, '乾隆': 1735, '嘉慶': 1795, '嘉應': 1795, '道光': 1820}
@@ -141,7 +159,8 @@ def years(s):
 ISS = re.compile(rf'^((?:{SI})司|{ABBR}|{CAP}|{CAP_GEN})')
 
 def clean_tag(t):
-    return re.sub(r'\s', '', t).replace('說貼', '說帖').replace('奏天司', '奉天司').replace('奏淮', '奏准').replace('嘉應', '嘉慶')
+    t = re.sub(r'\s', '', t).replace('說貼', '說帖').replace('奏天司', '奉天司').replace('奏淮', '奏准').replace('嘉應', '嘉慶').replace('邱抄', '邸抄').replace('五案', '五年案')
+    return re.sub(rf'^(乾隆|嘉慶|道光)([{NUM}]+)說帖', r'\1\2年說帖', t)
 
 def set_source(c, tag, text):
     """由案尾出處寫入 e（出處）、k（類別）、y（西元年；yi=1 表示出處無年份，改據內文最後一個年份推定）"""
@@ -161,7 +180,7 @@ def main(src, out):
         m = re.search(r'卷([一二三四五六七八九十]+)\.docx$', f)
         if m and not os.path.basename(f).startswith('~$'): files[cn2int(m.group(1))] = f
     if not files: sys.exit('找不到「刑案匯覽卷○.docx」')
-    MUS = sorted({norm(m) for v in T.values() for _, m, _, _ in v}, key=len, reverse=True)
+    MUS = sorted({norm(x[1]) for v in T.values() for x in v}, key=len, reverse=True)
     cases, prev_page, lost = [], 0, []
     for j in sorted(files):
         txt, marks = load_juan(files[j]); titles = T[j]; at = locate(txt, titles)
@@ -173,11 +192,13 @@ def main(src, out):
             return last + 1, True
         order = sorted(at); first = at[order[0]][0] if order else 0
         if len(norm(txt[:first])) > 14: lost.append((j, txt[:first][:60]))
-        for q, (k, mu, t, pg) in enumerate(titles):
+        for q, (k, mu, t, pg, z) in enumerate(titles):
             c = dict(id=f'{j:02d}-{k:03d}', j=j, m=mu, t=t)
             if pg: c['f'] = pg
             if q not in at:
-                c.update(s='', o='', p=[0, 0], e='', k='', y=0, x=1); cases.append(c); continue
+                c.update(s='', o='', p=[0, 0], e='', k='', y=0, x=2 if z[:1] in ('同', '有') else 1)
+                if z.startswith('同'): c['d'] = z[1:]
+                cases.append(c); continue
             s0, s1 = at[q]; nx = [at[z][0] for z in order if z > q]; e1 = nx[0] if nx else len(txt)
             body = txt[s1:e1]
             if norm(body).startswith(norm(t)): body = body[norm_map(body)[1][len(norm(t)) - 1] + 1:]      # 案題重出
@@ -188,7 +209,7 @@ def main(src, out):
                 for mm in MUS:
                     if nb.endswith(mm) and (len(mm) >= 4 or mm == nmu and body[:np[len(nb) - len(mm)]].rstrip(' 　\n?')[-1:] in '。帖案行抄例錄' or body.rstrip().split('\n')[-1].strip() == body[np[len(nb) - len(mm)]:].strip()):
                         cutp = np[len(nb) - len(mm)]; pre = body[:cutp].rstrip()
-                        if pre == '' or pre[-1] in '。帖案行抄例錄題結頁）?' or body[cutp - 1] == '\n': body = body[:cutp]; break
+                        if pre == '' or pre[-1] in '。帖案行抄例錄題結頁）?' or body[cutp - 1] == '\n' or mm == nmu != norm(mu) and len(mm) >= 4: body = body[:cutp]; break
                 else: break
             body = body.strip(' 　?\n'); tag = note = ''; ends = [m for rx in (END_BARE, END_DATED, END_LOOSE) for m in rx.finditer('\n' + body)]
             if ends:
@@ -203,12 +224,15 @@ def main(src, out):
             if note: c['n'] = note
             set_source(c, clean_tag(tag), body); cases.append(c)
         if marks: prev_page = marks[-1][1]
-    full = [c for c in cases if 'x' not in c]; chars = sum(len(c['s']) for c in full)
-    data = dict(meta=dict(title='刑案匯覽', juan=len(files), cases=len(cases), full=len(full), chars=chars), cases=cases)
+    by = {c['id']: c for c in cases}
+    for c in cases:
+        if 'd' in c: by[c['d']].setdefault('a', []).append(c['t'])
+    full = [c for c in cases if 'x' not in c]; same = sum('d' in c for c in cases); chars = sum(len(c['s']) for c in full)
+    data = dict(meta=dict(title='刑案匯覽', juan=len(files), cases=len(cases), full=len(full), same=same, chars=chars), cases=cases)
     os.makedirs(os.path.dirname(out), exist_ok=True)
     with open(out, 'w', encoding='utf-8') as fh:
         fh.write('window.XINGAN=' + json.dumps(data, ensure_ascii=False, separators=(',', ':')) + ';\n')
-    print(f'{len(files)} 卷，目錄 {len(cases)} 題；有全文 {len(full)}，缺全文 {len(cases) - len(full)}；{chars:,} 字；'
+    print(f'{len(files)} 卷，目錄 {len(cases)} 題；有全文 {len(full)}，同案並題 {same}，缺全文 {len(cases) - len(full) - same}；{chars:,} 字；'
           f'無出處 {sum(not c["e"] for c in full)}；寫入 {out}（{os.path.getsize(out)/1e6:.1f} MB）')
     for x in lost: print('  卷首未歸入：', x)
     return cases

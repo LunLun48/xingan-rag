@@ -21,10 +21,11 @@
     }
     add(i) {
       const c = this.cases[i]; this.byId.set(c.id, i);
+      if (c.d) { this.text[i] = ''; return; }                       // 與他案同文的並列案題，併入該案檢索
       const tf = new Map();
       const put = (s, w) => { for (let k = 0; k + 1 < s.length; k++) { const q = key(s[k], s[k + 1]); tf.set(q, (tf.get(q) || 0) + w); } };
-      const body = norm(c.s), title = norm(c.t), mu = norm(c.m), tail = norm(c.e + (c.n || ''));
-      put(body, 1); put(title, 3); put(mu, 1.5); put(tail, 1);
+      const body = norm(c.s), titles = [c.t, ...(c.a || [])].map(norm), title = titles.join('|'), mu = norm(c.m), tail = norm(c.e + (c.n || ''));
+      put(body, 1); for (const t of titles) put(t, 3); put(mu, 1.5); put(tail, 1);
       this.text[i] = title + '|' + body + '|' + tail + '|' + mu;
       this.len[i] = body.length; this.avg += body.length;
       for (const [q, v] of tf) { let p = this.post.get(q); if (!p) this.post.set(q, p = []); p.push(i, v); }

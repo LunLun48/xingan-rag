@@ -3,6 +3,9 @@
   'use strict';
   const $ = id => document.getElementById(id), { Index, norm, positions, PROVIDERS, PROMPT } = window.XA;
   const DATA = window.XINGAN, CASES = DATA.cases, META = DATA.meta;
+  // 本機完整版另附 data/extra.js，補上電子文本缺漏的全文；公開網站沒有這個檔
+  if (window.XINGAN_EXTRA) CASES.forEach(c => { const x = window.XINGAN_EXTRA[c.id]; if (c.x && x) { Object.assign(c, x); delete c.x; } });
+  const at = id => CASES.findIndex(c => c.id === id);
   const el = (tag, attrs = {}, ...kids) => {
     const e = document.createElement(tag);
     for (const [k, v] of Object.entries(attrs)) { if (k === 'class') e.className = v; else if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else if (v === true) e.setAttribute(k, ''); else if (v !== false && v != null) e.setAttribute(k, v); }
@@ -12,8 +15,8 @@
   const cnJuan = n => n < 11 ? (n === 10 ? '十' : CN[n]) : (n >= 20 ? CN[n / 10 | 0] : '') + '十' + (n % 10 ? CN[n % 10] : '');
   const cnDigits = n => String(n).replace(/\d/g, d => CN[d]);
   const pages = c => (c.p[0] === c.p[1] ? c.p[0] : c.p[0] + '–' + c.p[1]) + (c.pu ? '（約）' : '');
-  const source = c => (c.x ? '缺全文' : (c.e || '出處未載') + (c.yi ? `（約 ${c.y}）` : ''));
-  const cite = c => `《刑案匯覽》卷${cnJuan(c.j)}〈${c.m}〉「${c.t}」` + (c.x ? '' : `，${c.e || '出處未載'}`) + (c.f ? `，《刑案匯覽全編》頁 ${c.f}` : '') + (c.x ? '' : `（底本頁 ${pages(c)}）`);
+  const source = c => (c.d ? `與 ${c.d} 同案` : c.x ? (c.x === 2 ? '有目無文' : '缺全文') : (c.e || '出處未載') + (c.yi ? `（約 ${c.y}）` : ''));
+  const cite = c => `《刑案匯覽》卷${cnJuan(c.j)}〈${c.m}〉「${c.t}」` + (c.x ? '' : `，${c.e || '出處未載'}`) + (c.f ? `，《刑案匯覽全編》頁 ${c.f}` : '') + (c.x || c.q ? '' : `（底本頁 ${pages(c)}）`);
   let ix, toastT;
   const toast = m => { $('toast').textContent = m; $('toast').classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => $('toast').classList.remove('on'), 2600); };
   async function copy(t, m) { try { await navigator.clipboard.writeText(t); } catch (e) { const a = el('textarea'); a.value = t; document.body.append(a); a.select(); document.execCommand('copy'); a.remove(); } toast(m); }
@@ -86,14 +89,14 @@
   }
   function showCase(i) {
     const c = CASES[i], leaf = el('div', { class: 'leaf' + (cfg.vertical ? ' v' : ''), tabindex: '0', 'aria-label': '原案全文' });
-    leaf.append(el('article', {}, el('h3', {}, c.t || '（無題）'), ...(c.x ? [el('p', { class: 'note' }, `電子文本缺此案全文${c.f ? `，見《刑案匯覽全編》第 ${c.f} 頁` : ''}。`)] : [...c.s.split('\n').filter(Boolean).map(p => el('p', {}, marked(p))), el('p', { class: 'end' }, source(c))]), c.n ? el('p', { class: 'note' }, '編者附註：' + c.n) : null));
+    leaf.append(el('article', {}, el('h3', {}, c.t || '（無題）'), c.a ? el('p', { class: 'note' }, '並題：' + c.a.join('；')) : null, ...(c.x ? [el('p', { class: 'note' }, c.d ? `此題與「${CASES[at(c.d)].t}」同為一案。` : c.x === 2 ? '目錄有此題，《刑案匯覽全編》正文未見。' : `電子文本缺此案全文${c.f ? `，見《刑案匯覽全編》第 ${c.f} 頁` : ''}。`)] : [...c.s.split('\n').filter(Boolean).map(p => el('p', {}, marked(p))), el('p', { class: 'end' }, source(c))]), c.n ? el('p', { class: 'note' }, '編者附註：' + c.n) : null, c.mp ? el('p', { class: 'note' }, '眉批：' + c.mp) : null, c.q ? el('p', { class: 'note' }, '以上據《刑案匯覽全編》掃描辨識，尚未校對。') : null));
     const turn = el('button', { type: 'button', class: 'plain' }, cfg.vertical ? '改橫排' : '改直排'); turn.onclick = () => { cfg.vertical = !cfg.vertical; saveCfg(); showCase(i); };
     const L = list, go = d => { const n = i + d; if (CASES[n]) showCase(n); };
     shelf(c.id, Object.assign(() => (L ? showList(L.title, L.idx, L.back) : showLumu()), { label: L ? '回清單' : '依律目瀏覽' }),
       el('div', { class: 'sheet' },
         el('div', { class: 'frame' }, el('div', { class: 'spine', 'aria-hidden': 'true' }, el('span', { class: 'bk' }, '刑案匯覽'), el('i'), el('span', {}, '卷' + cnJuan(c.j)), el('span', { class: 'mu' }, c.m), el('span', { class: 'pg' }, cnDigits(c.f || c.p[0] || ''))), leaf),
         el('p', { class: 'cite' }, cite(c)),
-        el('div', { class: 'row' }, el('button', { type: 'button', class: 'second', onclick: () => copy(cite(c), '已複製出處') }, '複製出處'), c.x ? null : el('button', { type: 'button', class: 'second', onclick: () => copy(c.s + '\n' + cite(c), '已複製全文與出處') }, '複製全文'), turn, el('span', { class: 'grow' }), el('span', { class: 'nb step' }, el('button', { type: 'button', class: 'plain', disabled: i === 0, onclick: () => go(-1) }, '前一案'), el('button', { type: 'button', class: 'plain', disabled: i === CASES.length - 1, onclick: () => go(1) }, '後一案')))));
+        el('div', { class: 'row' }, el('button', { type: 'button', class: 'second', onclick: () => copy(cite(c), '已複製出處') }, '複製出處'), c.d ? el('button', { type: 'button', class: 'second', onclick: () => showCase(at(c.d)) }, '看同案全文') : c.x ? null : el('button', { type: 'button', class: 'second', onclick: () => copy(c.s + '\n' + cite(c), '已複製全文與出處') }, '複製全文'), turn, el('span', { class: 'grow' }), el('span', { class: 'nb step' }, el('button', { type: 'button', class: 'plain', disabled: i === 0, onclick: () => go(-1) }, '前一案'), el('button', { type: 'button', class: 'plain', disabled: i === CASES.length - 1, onclick: () => go(1) }, '後一案')))));
     openShelf();
     const m = leaf.querySelector('mark.qt'); if (m) m.scrollIntoView({ block: 'nearest', inline: 'center' });   // 長案直接翻到被引用的句子
   }
@@ -155,7 +158,7 @@
     showList(`檢索「${q.length > 14 ? q.slice(0, 14) + '…' : q}」`, hits.map(h => h.i)); openShelf(); return hits;
   }
   const history = () => turns.filter(t => t.a && !t.err).slice(-5).flatMap(t => [{ role: 'user', content: t.q }, { role: 'assistant', content: t.a }]);
-  const caseXml = (c, body) => `<案 編號="${c.id}" 律目="${c.m}" 案題="${c.t}" 出處="${c.e || '未載'}${c.yi ? `（年份推定約 ${c.y}）` : c.y ? `（${c.y}）` : ''}"${c.n ? ` 編者附註="${c.n}"` : ''}>\n${body}\n</案>`;
+  const caseXml = (c, body) => `<案 編號="${c.id}" 律目="${c.m}" 案題="${c.t}"${c.a ? ` 並題="${c.a.join('；')}"` : ''} 出處="${c.e || '未載'}${c.yi ? `（年份推定約 ${c.y}）` : c.y ? `（${c.y}）` : ''}"${c.n ? ` 編者附註="${c.n}"` : ''}${c.mp ? ` 眉批="${c.mp}"` : ''}>\n${body}\n</案>`;
 
   async function ask(q) {
     const ctl = new AbortController(); busy = ctl; $('btnAsk').textContent = '停止'; $('btnFind').disabled = true;
