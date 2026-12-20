@@ -35,8 +35,7 @@ main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1
 .thread > * { max-width: 41em; margin-inline: auto; }
 .welcome .lead { font: 400 18px/1.95 var(--serif); margin: 8px 0 26px; }
 .welcome h2 { font: 700 17px/1.6 var(--serif); margin: 0 0 8px; }
-.welcome dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 18px; margin: 0 0 12px; } .welcome dt { font-weight: 600; color: var(--indigo); } .welcome dd { margin: 0; }
-.welcome .hint { margin: 0 0 26px; }
+.welcome dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 18px; margin: 0 0 26px; } .welcome dt { font-weight: 600; color: var(--indigo); } .welcome dd { margin: 0; }
 .welcome ul { list-style: none; padding: 0; margin: 0; border-top: 1px solid var(--rule); }
 .welcome li { border-bottom: 1px solid var(--rule); } .welcome li button { width: 100%; padding: 9px 4px; } .welcome li button:hover { background: var(--wash); }
 .turn + .turn { margin-top: 44px; }
